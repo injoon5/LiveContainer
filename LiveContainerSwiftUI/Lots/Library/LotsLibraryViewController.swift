@@ -68,6 +68,7 @@ final class LotsLibraryViewController: UIViewController {
     private var models: [String: LCAppModel] = [:]
     /// `lotsHasOwnIcon` per relativeBundlePath, so the plist isn't read on every reconfigure.
     private var hasOwnIconCache: [String: Bool] = [:]
+    private var plainIconCache: [String: UIImage] = [:]
     /// The sources the last rebuild used (empty unless the store is `.ready`).
     private(set) var currentSources: [LotsSource] = []
     private var query = ""
@@ -267,6 +268,7 @@ extension LotsLibraryViewController {
 
     private func appsChanged(_ apps: [LCAppModel]) {
         hasOwnIconCache.removeAll()
+        plainIconCache.removeAll()
         for model in apps { model.delegate = LotsAppActions.shared }   // §3.6
         modelsCancellable = Publishers.MergeMany(apps.map(\.objectWillChange))
             .sink { [weak self] _ in self?.rebuildRequests.send() }
@@ -454,9 +456,33 @@ extension LotsLibraryViewController {
         return value
     }
 
+    /// The app's icon without the system mask and border. LC's `iconIsDarkIcon` bakes in a Home Screen mask
+    /// with an inset edge, which looks like a second frame inside the card's own rounded icon view.
+    /// Cached in memory and next to LC's own icon cache in the bundle (an update replaces the bundle).
+    private func plainIcon(for model: LCAppModel) -> UIImage? {
+        let dark = isDarkIcon()
+        // Keyed by the LCAppInfo object: an update installs a new bundle and LC makes a new LCAppInfo for it.
+        let key = "\(ObjectIdentifier(model.appInfo).hashValue)|\(dark)"
+        if let cached = plainIconCache[key] { return cached }
+        guard let bundlePath = model.appInfo.bundlePath() else { return model.appInfo.iconIsDarkIcon(dark) }
+        let fileURL = URL(fileURLWithPath: bundlePath).appendingPathComponent(dark ? "LotsIconDark.png" : "LotsIconLight.png")
+        var image = UIImage(contentsOfFile: fileURL.path)
+        if image == nil {
+            let generated = UIImage.generateIcon(forBundleURL: URL(fileURLWithPath: bundlePath),
+                                                 style: dark ? .Dark : .Light, hasBorder: false)
+            if let generated, generated.cgImage != nil, generated.size.width > 0 {
+                image = generated
+                try? generated.pngData()?.write(to: fileURL, options: .atomic)
+            }
+        }
+        let result = image ?? model.appInfo.iconIsDarkIcon(dark)
+        plainIconCache[key] = result
+        return result
+    }
+
     private func icon(for row: LibraryRow) -> UIImage? {
         if row.kind == .installed, let model = model(for: row), hasOwnIcon(model) {
-            return model.appInfo.iconIsDarkIcon(isDarkIcon())
+            return plainIcon(for: model)
         }
         guard let url = row.iconURL else { return nil }
         if let image = LotsIconCache.shared.cachedImage(for: url) { return image }
