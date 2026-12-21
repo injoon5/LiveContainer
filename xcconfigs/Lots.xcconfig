@@ -4,7 +4,18 @@
 //  Keep upstream files untouched where possible; put Lots-specific settings here.
 //
 
+// Free Personal Team: app group ids must carry the team suffix (group.com.SideStore.SideStore.<TEAM>),
+// the unsuffixed ones belong to other teams. Use the suffix in Release too, which also keeps one
+// bundle id across Debug and Release so app data survives switching between them.
+DEVELOPMENT_TEAM_SUFFIX[config=Release] = .$(DEVELOPMENT_TEAM)
+
 LIVECONTAINER_BUNDLE_IDENTIFIER = dev.injoon5.lots$(DEVELOPMENT_TEAM_SUFFIX)
+
+// Lots is signed by Xcode (Personal Team) and installed from the Mac, not left unsigned for
+// SideStore. Target-level xcconfig beats the project-level CODE_SIGN_IDENTITY = "" in the pbxproj.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGNING_REQUIRED = YES
 
 // Machine-specific values (DEVELOPMENT_TEAM). Gitignored; copy Local.xcconfig.example.
 #include? "Local.xcconfig"
