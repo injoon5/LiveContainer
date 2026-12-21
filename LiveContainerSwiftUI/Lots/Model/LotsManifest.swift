@@ -110,6 +110,10 @@ public enum LotsBonjour {
         public static let manifestPath = "path"
         /// Mac's computer name, for display.
         public static let name = "name"
+        /// Mac's mDNS host name ("Injoons-MacBook-Pro.local"). Clients fetch from http://<host>:<port> first.
+        public static let host = "host"
+        /// Listening port, as a decimal string.
+        public static let port = "port"
     }
     public static let manifestPath = "/apps.json"
 }
