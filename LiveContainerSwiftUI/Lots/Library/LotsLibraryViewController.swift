@@ -66,6 +66,10 @@ final class LotsLibraryViewController: UIViewController {
     var rowsPublisher: AnyPublisher<[LibraryItemID: LibraryRow], Never> { rowsSubject.eraseToAnyPublisher() }
 
     private var models: [String: LCAppModel] = [:]
+    /// `lotsHasOwnIcon` per relativeBundlePath, so the plist isn't read on every reconfigure.
+    private var hasOwnIconCache: [String: Bool] = [:]
+    /// The sources the last rebuild used (empty unless the store is `.ready`).
+    private(set) var currentSources: [LotsSource] = []
     private var query = ""
     private var totalAppRows = 0
     private var hasAppliedFirstSnapshot = false
@@ -262,6 +266,7 @@ extension LotsLibraryViewController {
     }
 
     private func appsChanged(_ apps: [LCAppModel]) {
+        hasOwnIconCache.removeAll()
         for model in apps { model.delegate = LotsAppActions.shared }   // §3.6
         modelsCancellable = Publishers.MergeMany(apps.map(\.objectWillChange))
             .sink { [weak self] _ in self?.rebuildRequests.send() }
@@ -340,6 +345,7 @@ extension LotsLibraryViewController {
         let hidden = Set(shared.hiddenApps.compactMap { $0.appInfo.bundleIdentifier() })
         let sources: [LotsSource]
         if case .ready = store.status { sources = store.sources } else { sources = [] }
+        currentSources = sources
         let tasks = LotsInstallQueue.shared.tasks.map(builderInput)
         let showStatus = store.status.isProblem
 
@@ -440,8 +446,16 @@ extension LotsLibraryViewController {
         return config
     }
 
+    private func hasOwnIcon(_ model: LCAppModel) -> Bool {
+        let path = model.appInfo.relativeBundlePath ?? ""
+        if let cached = hasOwnIconCache[path] { return cached }
+        let value = model.appInfo.lotsHasOwnIcon
+        hasOwnIconCache[path] = value
+        return value
+    }
+
     private func icon(for row: LibraryRow) -> UIImage? {
-        if row.kind == .installed, let model = model(for: row) {
+        if row.kind == .installed, let model = model(for: row), hasOwnIcon(model) {
             return model.appInfo.iconIsDarkIcon(isDarkIcon())
         }
         guard let url = row.iconURL else { return nil }

@@ -97,7 +97,7 @@ enum LotsStrings {
     static let notesSize = String(localized: "Size")
     static let notesInstalledVersion = String(localized: "Installed version")
     static let notesBundleID = String(localized: "Bundle ID")
-    static func notesDirty(_ commit: String) -> String { String(localized: "\(commit) (uncommitted changes)") }
+    static func notesDirty(_ commit: String) -> String { String(localized: "\(commit) (modified)") }
     static let notesNone = String(localized: "No release notes for this build.")   // R1
     static let notesUpdateFooter = String(localized: "Updating keeps this app's data.")          // R2
     static let notesInstallFooter = String(localized: "Installing downloads this app from your Mac.") // R3

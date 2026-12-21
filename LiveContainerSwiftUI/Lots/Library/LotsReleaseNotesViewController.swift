@@ -135,7 +135,15 @@ final class LotsReleaseNotesViewController: UIViewController {
         updateTrailingItem()
 
         let model = library?.model(for: row)
-        let installedRecord = model?.appInfo.lotsInstalledVersion
+        // Apps installed outside Lots borrow the manifest entry for their exact build (polish P7).
+        let installedRecord = model.flatMap { model -> LotsVersion? in
+            let appInfo = model.appInfo
+            return appInfo.lotsInstalledVersion
+                ?? LotsLibraryBuilder.matchingVersion(bundleId: appInfo.bundleIdentifier() ?? "",
+                                                      version: appInfo.version() ?? "",
+                                                      build: appInfo.lotsBuildVersion,
+                                                      in: library?.currentSources ?? [])
+        }
         let shown: LotsVersion? = row.candidate ?? installedRecord
         let isUpdate = row.kind == .installed && row.candidate != nil
         let isInstall = row.kind == .available
@@ -145,15 +153,20 @@ final class LotsReleaseNotesViewController: UIViewController {
             if let value, !value.isEmpty { info.append(.info(title: title, value: value)) }
         }
         if let shown {
+            let pushed = shown.date.flatMap(Self.parseISO).map {
+                $0.formatted(date: .abbreviated, time: .shortened)
+            }
             add(LotsStrings.notesVersion, shown.version)
-            add(LotsStrings.notesBuild, shown.buildVersion)
+            // A build stamp repeats the Pushed row, so leave it out when both are there (polish P8).
+            if shown.buildVersion.flatMap(LotsLibraryBuilder.parseBuildStamp) == nil || pushed == nil {
+                add(LotsStrings.notesBuild, shown.buildVersion)
+            }
             add(LotsStrings.notesChannel, Self.channelWord(shown.lots?.channel))
             if let commit = shown.lots?.commit {
-                add(LotsStrings.notesCommit, shown.lots?.dirty == true ? LotsStrings.notesDirty(commit) : commit)
+                let short = String(commit.prefix(7))
+                add(LotsStrings.notesCommit, shown.lots?.dirty == true ? LotsStrings.notesDirty(short) : short)
             }
-            add(LotsStrings.notesPushed, shown.date.flatMap(Self.parseISO).map {
-                $0.formatted(date: .abbreviated, time: .shortened)
-            })
+            add(LotsStrings.notesPushed, pushed)
             add(LotsStrings.notesSize, shown.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) })
         } else if let appInfo = model?.appInfo {
             add(LotsStrings.notesVersion, appInfo.version())
@@ -164,7 +177,13 @@ final class LotsReleaseNotesViewController: UIViewController {
         }
         if isUpdate, let appInfo = model?.appInfo, let version = appInfo.version() {
             let build = appInfo.lotsBuildVersion
-            add(LotsStrings.notesInstalledVersion, build.map { $0 != version ? "\(version) (\($0))" : version } ?? version)
+            let value: String
+            if let date = build.flatMap(LotsLibraryBuilder.parseBuildStamp) {
+                value = "\(version) (\(date.formatted(.dateTime.month(.abbreviated).day().hour().minute())))"
+            } else {
+                value = build.map { $0 != version ? "\(version) (\($0))" : version } ?? version
+            }
+            add(LotsStrings.notesInstalledVersion, value)
         }
         add(LotsStrings.notesBundleID, row.bundleId ?? model?.appInfo.bundleIdentifier())
 

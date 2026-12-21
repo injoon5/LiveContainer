@@ -43,7 +43,16 @@ struct LotsAppCardConfiguration: UIContentConfiguration, Hashable {
 
     // MARK: Shared text helpers (also used by the release notes sheet)
 
+    /// Short form for the card's meta line: "41s ago", "2h ago", "6mo ago".
     static let relativeFormatter: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .abbreviated
+        f.dateTimeStyle = .numeric
+        return f
+    }()
+
+    /// Spoken form for VoiceOver: "2 hours ago".
+    static let spokenRelativeFormatter: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .full
         f.dateTimeStyle = .named
@@ -54,12 +63,8 @@ struct LotsAppCardConfiguration: UIContentConfiguration, Hashable {
         relativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 
-    /// "1.2 · 2 hours ago", "1.2 (45)" or "1.2" (§2.5 version text).
-    var versionText: String {
-        guard let version, !version.isEmpty else { return "" }
-        if let buildDate { return "\(version) · \(Self.relative(buildDate))" }
-        if let build, build != version { return "\(version) (\(build))" }
-        return version
+    static func spokenRelative(_ date: Date) -> String {
+        spokenRelativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 
     /// The §4.1 VoiceOver state value.
@@ -87,7 +92,7 @@ struct LotsAppCardConfiguration: UIContentConfiguration, Hashable {
         case nil: break
         }
         if let version, !version.isEmpty { parts.append(LotsStrings.a11yVersion(version)) }
-        if let buildDate { parts.append(Self.relative(buildDate)) }
+        if let buildDate { parts.append(Self.spokenRelative(buildDate)) }
         parts.append(stateValue)
         return parts.joined(separator: ", ")
     }
@@ -207,6 +212,7 @@ final class LotsAppCardContentView: UIView, UIContentView {
         rootStack.addArrangedSubview(iconView)
         rootStack.addArrangedSubview(textStack)
         rootStack.addArrangedSubview(button)
+        rootStack.setCustomSpacing(8, after: textStack)
         rootStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(rootStack)
 
@@ -240,7 +246,7 @@ final class LotsAppCardContentView: UIView, UIContentView {
         guard force || old != new else { return }
 
         iconView.image = new.icon
-        iconView.backgroundColor = new.icon == nil ? .tertiarySystemFill : nil
+        iconView.backgroundColor = new.icon == nil ? .systemGray5 : nil
 
         nameLabel.text = new.name
         metaLabel.attributedText = makeMetaText()
@@ -285,32 +291,47 @@ final class LotsAppCardContentView: UIView, UIContentView {
 
     // MARK: Meta line
 
-    /// `[badge] · version · date` (§2.5). Rebuilt on apply and on content-size changes so the symbol rescales.
+    /// `[badge word version] · date` (§2.5). Rebuilt on apply and on content-size changes so the symbol rescales.
+    /// Spaces inside a segment are no-break spaces, so the line can break only after a "·".
     private func makeMetaText() -> NSAttributedString {
         let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
         let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.secondaryLabel]
-        let text = NSMutableAttributedString()
+        let nbsp = "\u{00A0}"
+        func unbreakable(_ s: String) -> String { s.replacingOccurrences(of: " ", with: nbsp) }
+
+        var segments: [NSAttributedString] = []
+        let version = applied.version ?? ""
 
         if let channel = applied.channel {
             let (symbol, color, word): (String, UIColor, String) = switch channel {
             case .dev: ("hammer.fill", .systemOrange, LotsStrings.badgeDev)
             case .release: ("tag.fill", .systemGreen, LotsStrings.badgeRelease)
             }
+            let segment = NSMutableAttributedString()
             let symbolConfig = UIImage.SymbolConfiguration(textStyle: .subheadline, scale: .small)
                 .applying(UIImage.SymbolConfiguration(font: font, scale: .small))
             if let image = UIImage(systemName: symbol, withConfiguration: symbolConfig)?.withRenderingMode(.alwaysTemplate) {
                 let attachment = NSMutableAttributedString(attachment: NSTextAttachment(image: image))
                 attachment.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: attachment.length))
-                text.append(attachment)
-                text.append(NSAttributedString(string: " ", attributes: base))
+                segment.append(attachment)
+                segment.append(NSAttributedString(string: nbsp, attributes: base))
             }
-            text.append(NSAttributedString(string: word, attributes: base))
+            var words = unbreakable(word)
+            if !version.isEmpty { words += nbsp + unbreakable(version) }
+            segment.append(NSAttributedString(string: words, attributes: base))
+            segments.append(segment)
+        } else if !version.isEmpty {
+            segments.append(NSAttributedString(string: unbreakable(version), attributes: base))
         }
 
-        let versionText = applied.versionText
-        if !versionText.isEmpty {
-            if text.length > 0 { text.append(NSAttributedString(string: " · ", attributes: base)) }
-            text.append(NSAttributedString(string: versionText, attributes: base))
+        if let buildDate = applied.buildDate {
+            segments.append(NSAttributedString(string: unbreakable(LotsAppCardConfiguration.relative(buildDate)), attributes: base))
+        }
+
+        let text = NSMutableAttributedString()
+        for (index, segment) in segments.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: nbsp + "· ", attributes: base)) }
+            text.append(segment)
         }
         return text
     }
@@ -356,6 +377,7 @@ final class LotsAppCardContentView: UIView, UIContentView {
             }
             return out
         }
+        config.titleLineBreakMode = .byTruncatingTail   // one line, so the intrinsic width is the full title
         return config
     }
 

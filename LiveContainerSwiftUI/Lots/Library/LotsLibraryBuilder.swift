@@ -143,6 +143,10 @@ enum LotsLibraryBuilder {
                 candidate = match.version
             }
             let task = updateTasks[app.relativeBundlePath]
+            // Apps installed outside Lots (by link, or before records existed) borrow the manifest entry
+            // for their exact build. Canonical copy only; nothing is saved.
+            let record = app.installed
+                ?? (isCanonical ? matchingVersion(bundleId: app.bundleId, version: app.version, build: app.build, in: sources) : nil)
 
             let state: CardState
             if let task {
@@ -157,10 +161,10 @@ enum LotsLibraryBuilder {
 
             var row = LibraryRow(id: id, kind: .installed, name: app.name, bundleId: app.bundleId,
                                  version: app.version, build: app.build,
-                                 channel: app.installed?.lots?.channel,
-                                 date: app.installed.flatMap(buildDate(of:)) ?? app.build.flatMap(parseBuildStamp),
+                                 channel: record?.lots?.channel,
+                                 date: record.flatMap(buildDate(of:)) ?? app.build.flatMap(parseBuildStamp),
                                  candidate: candidate,
-                                 notes: candidate?.localizedDescription ?? app.installed?.localizedDescription,
+                                 notes: candidate?.localizedDescription ?? record?.localizedDescription,
                                  iconURL: match.flatMap { $0.app.iconURL }.flatMap(URL.init(string:)),
                                  state: state, taskID: task?.taskID)
             if candidate == nil, task != nil, let match {
@@ -253,6 +257,20 @@ enum LotsLibraryBuilder {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         return calendar.date(from: c)
+    }
+
+    /// The manifest version whose buildVersion equals the installed CFBundleVersion and whose version
+    /// equals CFBundleShortVersionString. First match in source → app → version order.
+    static func matchingVersion(bundleId: String, version: String, build: String?, in sources: [LotsSource]) -> LotsVersion? {
+        guard let build else { return nil }
+        for source in sources {
+            for app in source.apps where app.bundleIdentifier == bundleId {
+                if let match = app.versions.first(where: { $0.buildVersion == build && $0.version == version }) {
+                    return match
+                }
+            }
+        }
+        return nil
     }
 
     /// The newest version per bundle id across all sources, with the app entry that lists it.

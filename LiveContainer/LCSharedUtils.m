@@ -57,9 +57,11 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     static dispatch_once_t once;
     static NSString *appGroupID = @"Unknown";
     dispatch_once(&once, ^{
+        // Unsigned Simulator builds have no team id; don't crash on a nil path extension.
+        NSString *team = [self teamIdentifier] ?: @"Unknown";
         NSArray* possibleAppGroups = @[
-            [@"group.com.SideStore.SideStore" stringByAppendingPathExtension:[self teamIdentifier]],
-            [@"group.com.rileytestut.AltStore" stringByAppendingPathExtension:[self teamIdentifier]]
+            [@"group.com.SideStore.SideStore" stringByAppendingPathExtension:team],
+            [@"group.com.rileytestut.AltStore" stringByAppendingPathExtension:team]
         ];
         
         // we prefer app groups with "Apps" in it, which indicate this app group is actually used by the store.

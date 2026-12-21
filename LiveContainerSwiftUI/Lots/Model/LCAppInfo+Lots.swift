@@ -22,6 +22,25 @@ extension LCAppInfo {
         return value
     }
 
+    /// True when the bundle declares an icon (CFBundleIcons / CFBundleIconFiles / CFBundleIconFile).
+    /// Read fresh from the bundle's Info.plist, like `lotsBuildVersion`.
+    var lotsHasOwnIcon: Bool {
+        guard let bundlePath = bundlePath(),
+              let plist = NSDictionary(contentsOfFile: bundlePath + "/Info.plist") else {
+            return false
+        }
+        func present(_ value: Any?) -> Bool {
+            switch value {
+            case let s as String: return !s.isEmpty
+            case let a as [Any]: return !a.isEmpty
+            default: return false
+            }
+        }
+        let primary = (plist["CFBundleIcons"] as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any]
+        return present(primary?["CFBundleIconName"]) || present(primary?["CFBundleIconFiles"])
+            || present(plist["CFBundleIconFiles"]) || present(plist["CFBundleIconFile"])
+    }
+
     /// The manifest version this app was installed from (key "LotsInstalledVersion", JSON-encoded
     /// LotsVersion). Lets badges and release notes work while the Mac is offline. Setting it saves.
     var lotsInstalledVersion: LotsVersion? {
