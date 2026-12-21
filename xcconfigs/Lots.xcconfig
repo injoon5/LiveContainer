@@ -19,3 +19,6 @@ CODE_SIGNING_REQUIRED = YES
 
 // Machine-specific values (DEVELOPMENT_TEAM). Gitignored; copy Local.xcconfig.example.
 #include? "Local.xcconfig"
+
+// Lots UIKit shell (LiveContainerSwiftUI/Lots/LotsMainView.swift swaps LCTabView for LotsRootView).
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) LOTS_UI
