@@ -8,3 +8,6 @@ xcuserdata
 Resources/Frameworks/OpenSSL.framework
 apps_nightly.json
 Dependencies/OpenSSL.xcframework
+
+# Lots: machine-specific build settings (team id)
+xcconfigs/Local.xcconfig

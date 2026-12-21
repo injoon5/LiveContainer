@@ -1,0 +1,10 @@
+//
+//  Lots.xcconfig
+//  Lots fork overrides. Included at the end of Global.xcconfig, so values here win.
+//  Keep upstream files untouched where possible; put Lots-specific settings here.
+//
+
+LIVECONTAINER_BUNDLE_IDENTIFIER = dev.injoon5.lots$(DEVELOPMENT_TEAM_SUFFIX)
+
+// Machine-specific values (DEVELOPMENT_TEAM). Gitignored; copy Local.xcconfig.example.
+#include? "Local.xcconfig"

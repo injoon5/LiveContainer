@@ -1,0 +1,8 @@
+//
+//  Local.xcconfig.example
+//  Copy to Local.xcconfig (gitignored) and set your Apple team id.
+//  Find it with: defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | rg teamID
+//
+
+DEVELOPMENT_TEAM[config=Debug] = XXXXXXXXXX
+DEVELOPMENT_TEAM[config=Release] = XXXXXXXXXX
